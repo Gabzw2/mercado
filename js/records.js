@@ -1,0 +1,52 @@
+// Monta e valida os registros antes de salvar. As mesmas regras estão em firestore.rules
+// (o teste tests/unit.test.mjs confere se as duas listas batem).
+
+import { DEFAULT_CATEGORY, isValidCategory } from "./categories.js";
+import { cleanText, currentMonth, isValidMonth, readPrice, toPrice, toQty } from "./format.js";
+
+export const LIMITS = { listName: 60, itemName: 80, store: 40 };
+
+export class ValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ValidationError";
+  }
+}
+
+export function buildList({ name, month, store, created_at }) {
+  const clean = {
+    name: cleanText(name, LIMITS.listName),
+    month: month === undefined ? currentMonth() : month,
+    store: cleanText(store, LIMITS.store),
+    created_at: Number.isFinite(created_at) ? created_at : Date.now(),
+  };
+  if (!clean.name) throw new ValidationError("Dê um nome para a lista.");
+  if (!isValidMonth(clean.month)) throw new ValidationError("Escolha o mês da lista.");
+  return clean;
+}
+
+/** price pode vir como número (do banco) ou texto digitado (validado com mensagem). */
+/** price é o preço da UNIDADE; o total do item é price × qty. */
+export function buildItem({ list, name, category, price, qty = 1, is_bought = false, created_at }) {
+  let value = 0;
+  if (typeof price === "string") {
+    const read = readPrice(price);
+    if (!read.ok) throw new ValidationError(read.message);
+    value = read.value;
+  } else {
+    value = toPrice(price);
+  }
+  const clean = {
+    list_id: list.id,
+    month: list.month,
+    store: list.store || "",
+    name: cleanText(name, LIMITS.itemName),
+    category: isValidCategory(category) ? category : DEFAULT_CATEGORY,
+    price: value,
+    qty: toQty(qty),
+    is_bought: Boolean(is_bought),
+    created_at: Number.isFinite(created_at) ? created_at : Date.now(),
+  };
+  if (!clean.name) throw new ValidationError("Escreva o nome do item.");
+  return clean;
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mercado do Mês</title>
+  <meta name="claude:search" content="Lista de compras da família no estilo encarte de supermercado: listas por mês, itens com preço e categoria, marcar o que entrou no carrinho e ver o total como num cupom fiscal. Compara o gasto mês a mês e o preço do mesmo item entre mercados. Fundo amarelo de oferta, etiquetas de preço vermelhas e entrada por PIN numa maquininha.">
+  <meta name="description" content="Lista de compras da família com comparação de preços e gastos por mês.">
+  <meta name="theme-color" content="#FFD23F">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@500;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="offline" class="offline" role="status" hidden>Sem internet: o que você marcar é enviado quando a conexão voltar.</div>
+
+  <main id="view" aria-live="polite"></main>
+
+  <nav id="nav" class="nav" hidden aria-label="Menu principal">
+    <a href="#inicio" data-route="home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21zM9 8h6M9 12h6"/></svg>
+      <span>Listas</span>
+    </a>
+    <a href="#comparar" data-route="compare">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>Comparar</span>
+    </a>
+    <a href="#mercados" data-route="stores">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
+      <span>Mercados</span>
+    </a>
+  </nav>
+
+  <dialog id="new-list-dialog" class="sheet" aria-labelledby="new-list-title">
+    <form method="dialog" autocomplete="off" novalidate>
+      <h2 id="new-list-title" class="h2">Nova lista</h2>
+      <label class="field" for="nl-name"><span>Nome</span><input id="nl-name" name="name" maxlength="60" required></label>
+      <label class="field" for="nl-store"><span>Mercado</span><input id="nl-store" name="store" list="nl-stores" maxlength="40" placeholder="Ex.: Assaí, Atacadão, feira"><datalist id="nl-stores"></datalist></label>
+      <label class="field" for="nl-month"><span>Mês</span><input id="nl-month" name="month" type="month" required></label>
+      <label class="field" for="nl-copy"><span>Itens</span><select id="nl-copy" name="copyFrom"></select></label>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-soft" data-close>Cancelar</button>
+        <button type="submit" class="btn">Criar lista</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="store-dialog" class="sheet" aria-labelledby="store-title">
+    <form method="dialog" autocomplete="off" novalidate>
+      <h2 id="store-title" class="h2">Mercado da lista</h2>
+      <p class="muted">É o que permite comparar o preço do mesmo item entre mercados.</p>
+      <label class="field" for="st-name"><span>Nome do mercado</span><input id="st-name" name="store" list="st-options" maxlength="40" placeholder="Ex.: Assaí, Atacadão, feira"><datalist id="st-options"></datalist></label>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-soft" data-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="sheet" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title" class="h2" data-title></h2>
+      <p data-message></p>
+      <div class="sheet-actions">
+        <button type="submit" value="cancel" class="btn btn-soft">Cancelar</button>
+        <button type="submit" value="ok" class="btn" data-ok>Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <p id="sr-status" class="sr-only" role="status" aria-live="polite"></p>
+
+  <noscript><p class="band">Este app precisa de JavaScript ligado.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

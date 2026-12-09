@@ -1,0 +1,63 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore do Mercado do Mês.
+// Cole este arquivo inteiro em Firebase > Firestore Database > Regras e clique em Publicar.
+// Troque COLE_O_UID_DA_FAMILIA pelo "UID do usuário" da conta da família
+// (Firebase > Authentication > Users, coluna "UID do usuário").
+// Os campos, categorias e limites daqui são conferidos contra o JS por tests/unit.test.mjs.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isFamily() {
+      return request.auth != null && request.auth.uid == 'COLE_O_UID_DA_FAMILIA';
+    }
+
+    function validMonth(value) {
+      return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    // Folga para emoji (o JS corta por letra; aqui o tamanho pode contar em dobro).
+    function textUpTo(value, max) {
+      return value is string && value.size() <= max * 2;
+    }
+
+    function validList(d) {
+      return d.keys().hasOnly(['name', 'month', 'store', 'created_at'])
+        && d.keys().hasAll(['name', 'month', 'store', 'created_at'])
+        && textUpTo(d.name, 60) && d.name.matches('.*[^ ].*')
+        && validMonth(d.month)
+        && textUpTo(d.store, 40)
+        && d.created_at is number;
+    }
+
+    function validItem(d) {
+      return d.keys().hasOnly(['list_id', 'month', 'store', 'name', 'category', 'price', 'qty', 'is_bought', 'created_at'])
+        && d.keys().hasAll(['list_id', 'month', 'store', 'name', 'category', 'price', 'is_bought', 'created_at'])
+        && d.list_id is string && d.list_id.size() > 0 && d.list_id.size() <= 64
+        && validMonth(d.month)
+        && textUpTo(d.store, 40)
+        && textUpTo(d.name, 80) && d.name.matches('.*[^ ].*')
+        && d.category in ['hortifruti', 'carnes', 'mercearia', 'laticinios', 'padaria', 'bebidas', 'limpeza', 'higiene', 'outros']
+        && d.price is number && d.price >= 0 && d.price <= 99999.99
+        && (!('qty' in d) || (d.qty is int && d.qty >= 1 && d.qty <= 99))
+        && d.is_bought is bool
+        && d.created_at is number;
+    }
+
+    match /listas/{listId} {
+      allow read, delete: if isFamily();
+      allow create, update: if isFamily() && validList(request.resource.data);
+    }
+
+    match /itens/{itemId} {
+      allow read, delete: if isFamily();
+      allow create, update: if isFamily() && validItem(request.resource.data);
+    }
+
+    // Qualquer outra coleção fica fechada.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

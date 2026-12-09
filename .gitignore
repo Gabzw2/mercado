@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+node_modules/
+tests/screenshots/
+__pycache__/
+.ruff_cache/
+
+# Backup com dados da família: fica só no ZIP, nunca publicado
+migracao/
+dados-base44.json
