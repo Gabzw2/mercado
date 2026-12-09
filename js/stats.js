@@ -74,15 +74,41 @@ export function listsWithTotals(lists, items) {
     .map((list) => ({ ...list, totals: summarize(grouped.get(list.id) ?? []) }));
 }
 
-/** Gasto (itens comprados) por mês, do mais antigo para o mais recente. */
-export function monthlyTotals(items) {
+/** Valor pago no caixa, se a lista foi fechada com ele; senão null. */
+export function paidOf(list) {
+  return list && typeof list.paid === "number" && Number.isFinite(list.paid) && list.paid >= 0 ? list.paid : null;
+}
+
+/** Gasto de verdade da lista: o valor pago no caixa (com descontos) ou a soma dos itens comprados. */
+export function listSpent(list, totals) {
+  return paidOf(list) ?? totals.spent;
+}
+
+/** Gasto de um mês somando as listas: as fechadas contam o valor pago no caixa. */
+export function monthSpent(listsWithTotals, month) {
+  return fromCents(
+    listsWithTotals.filter((l) => l.month === month).reduce((sum, l) => sum + cents(listSpent(l, l.totals)), 0),
+  );
+}
+
+/**
+ * Gasto (itens comprados) por mês, do mais antigo para o mais recente.
+ * Com as listas, as que têm valor pago no caixa contam esse valor no lugar dos itens.
+ */
+export function monthlyTotals(items, lists = []) {
+  const paidLists = new Map(lists.filter((l) => paidOf(l) !== null && l.month).map((l) => [l.id, l]));
   const map = new Map();
+  const rowOf = (month) => {
+    const row = map.get(month) ?? { month, total: 0, count: 0 };
+    map.set(month, row);
+    return row;
+  };
+  for (const list of paidLists.values()) rowOf(list.month).total += cents(paidOf(list));
   for (const item of items) {
     if (!item.is_bought || !item.month) continue;
-    const row = map.get(item.month) ?? { month: item.month, total: 0, count: 0 };
-    row.total += lineCents(item);
+    const row = rowOf(item.month);
+    if (!paidLists.has(item.list_id)) row.total += lineCents(item);
     row.count += 1;
-    map.set(item.month, row);
   }
   return [...map.values()]
     .map((row) => ({ ...row, total: fromCents(row.total) }))

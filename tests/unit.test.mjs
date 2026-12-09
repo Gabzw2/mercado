@@ -3,12 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cleanText, formatBRL, isValidMonth, monthLabel, nameKey, priceToInput, readPrice, toPrice } from "../js/format.js";
-import { buildItem, buildList, LIMITS, ValidationError } from "../js/records.js";
+import { buildClosing, buildItem, buildList, LIMITS, ValidationError } from "../js/records.js";
 import { CATEGORIES } from "../js/categories.js";
 import { createRepository } from "../js/repository.js";
 import { createPriceSaver } from "../js/price-saver.js";
 import {
-  filterItems, hasItemNamed,
+  filterItems, hasItemNamed, listSpent, monthSpent, paidOf,
   categoryTotals, distinctStores, itemHistory, listsWithTotals, monthlyTotals, orderForShopping, priceComparison, storeTotals, summarize,
 } from "../js/stats.js";
 
@@ -140,6 +140,9 @@ test("firestore.rules bate com categorias, campos e limites do JS", () => {
   assert.ok(rules.includes(`textUpTo(d.name, ${LIMITS.itemName})`));
   assert.ok(rules.includes(`textUpTo(d.store, ${LIMITS.store})`));
   assert.ok(rules.includes("d.price <= 99999.99"));
+  for (const key of Object.keys(buildClosing({ paid: "", note: "" }))) assert.ok(rules.includes(`'${key}'`), `campo de fechamento ${key}`);
+  assert.ok(rules.includes(`textUpTo(d.note, ${LIMITS.note})`));
+  assert.ok(rules.includes("d.paid <= 99999.99"));
 });
 
 // ---------- Repositório com um backend falso ----------
@@ -348,4 +351,52 @@ test("busca: filtro + texto sem acento, categoria e item já existente", () => {
   assert.equal(hasItemNamed(rows, "  LEITE   integral "), true);
   assert.equal(hasItemNamed(rows, "2 pão de forma"), true);
   assert.equal(hasItemNamed(rows, "abacaxi"), false);
+});
+
+test("fechamento: valor pago no caixa e observação", async () => {
+  assert.deepEqual(buildClosing({ paid: "598,40", note: "  desconto   do cartão " }), { paid: 598.4, note: "desconto do cartão" });
+  assert.deepEqual(buildClosing({ paid: "", note: "" }), { paid: null, note: "" });
+  assert.deepEqual(buildClosing({ paid: "  ", note: undefined }), { paid: null, note: "" });
+  assert.equal(buildClosing({ paid: "0", note: "" }).paid, 0);
+  assert.equal(buildClosing({ paid: 12.345, note: "" }).paid, 12.35);
+  assert.throws(() => buildClosing({ paid: "abc", note: "" }), ValidationError);
+  assert.throws(() => buildClosing({ paid: "-5", note: "" }), ValidationError);
+  assert.equal(buildClosing({ paid: "", note: "x".repeat(500) }).note.length, LIMITS.note);
+  assert.equal(buildClosing({ paid: "", note: " Leite  -2,00 \r\n\n Arroz -5,00 " }).note, "Leite -2,00\nArroz -5,00");
+
+  const repo = createRepository(fakeBackend());
+  repo.start();
+  const id = await repo.createList({ name: "Dez", month: "2026-12", store: "Max" });
+  await repo.addItem(id, { name: "Arroz", qty: 2, price: "20,00" });
+  await repo.setBought(repo.state.items[0].id, true);
+  await repo.updateListClosing(id, { paid: "35,00", note: "promo" });
+  const list = repo.getList(id);
+  assert.equal(list.paid, 35);
+  assert.equal(list.note, "promo");
+  assert.equal(list.store, "Max"); // o resto da lista fica igual
+  await assert.rejects(repo.updateListClosing(id, { paid: "xyz", note: "" }), ValidationError);
+  assert.equal(repo.getList(id).paid, 35);
+  await repo.updateListClosing(id, { paid: "", note: "" }); // limpar volta para a soma dos itens
+  assert.equal(paidOf(repo.getList(id)), null);
+});
+
+test("gasto do mês usa o valor pago no caixa das listas fechadas", () => {
+  const lists = [
+    { id: "A", month: "2026-12", paid: 90 },
+    { id: "B", month: "2026-12", paid: null },
+    { id: "C", month: "2026-11" },
+  ];
+  const rows = [
+    { list_id: "A", month: "2026-12", price: 50, qty: 2, is_bought: true },
+    { list_id: "B", month: "2026-12", price: 10, qty: 1, is_bought: true },
+    { list_id: "B", month: "2026-12", price: 99, qty: 1, is_bought: false },
+    { list_id: "C", month: "2026-11", price: 7.5, qty: 2, is_bought: true },
+  ];
+  const cards = listsWithTotals(lists, rows);
+  assert.equal(listSpent(cards.find((l) => l.id === "A"), cards.find((l) => l.id === "A").totals), 90);
+  assert.equal(monthSpent(cards, "2026-12"), 100);
+  assert.deepEqual(monthlyTotals(rows, lists).map((m) => [m.month, m.total]), [["2026-11", 15], ["2026-12", 100]]);
+  assert.deepEqual(monthlyTotals(rows).map((m) => m.total), [15, 110]); // sem listas, igual a antes
+  assert.equal(paidOf({ paid: "90" }), null);
+  assert.equal(paidOf({ paid: Number.NaN }), null);
 });

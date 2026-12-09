@@ -2,7 +2,7 @@
 
 import { icons } from "../icons.js";
 import { currentMonth, formatBRL, monthLabel, monthName, plural } from "../format.js";
-import { listsWithTotals, summarize } from "../stats.js";
+import { listSpent, listsWithTotals, monthSpent, paidOf, summarize } from "../stats.js";
 import { listHash } from "../router.js";
 import { esc } from "../ui.js";
 import { meter, priceTag } from "./parts.js";
@@ -11,6 +11,8 @@ export function renderHome({ lists, items }, { canImport }) {
   const month = currentMonth();
   const cards = listsWithTotals(lists, items);
   const t = summarize(items.filter((i) => i.month === month));
+  const spent = monthSpent(cards, month); // listas fechadas contam o valor pago no caixa
+  const withDiscount = cards.some((l) => l.month === month && paidOf(l) !== null);
 
   return `
     <section class="band hero">
@@ -19,11 +21,11 @@ export function renderHome({ lists, items }, { canImport }) {
         <button type="button" class="ghost-btn" data-action="sign-out">${icons.logout(15)} Sair</button>
       </div>
       <div class="hero-grid">
-        <div class="tag-card" aria-label="Gasto em ${esc(monthLabel(month))}: ${formatBRL(t.spent)}">
+        <div class="tag-card" aria-label="Gasto em ${esc(monthLabel(month))}: ${formatBRL(spent)}">
           <span class="tag-hole" aria-hidden="true"></span>
           <p class="tag-label">Gasto em ${esc(monthName(month).toLowerCase())}</p>
-          ${priceTag(t.spent, "tp-xl")}
-          <p class="tag-foot">${t.count ? `${t.bought} de ${plural(t.count, "item", "itens")} no carrinho` : "Nenhum item neste mês ainda"}</p>
+          ${priceTag(spent, "tp-xl")}
+          <p class="tag-foot">${t.count ? `${t.bought} de ${plural(t.count, "item", "itens")} no carrinho` : "Nenhum item neste mês ainda"}${withDiscount ? " · valor pago no caixa" : ""}</p>
         </div>
         <div class="hero-side">
           <div class="stat"><span>Falta comprar</span><strong class="num">${formatBRL(t.remaining)}</strong></div>
@@ -57,8 +59,8 @@ function ticket(list) {
       </div>
       <div class="ticket-rule" aria-hidden="true"></div>
       <div class="ticket-foot">
-        <span class="muted">${t.bought}/${t.count} itens${t.remaining > 0 ? ` · faltam ${formatBRL(t.remaining)}` : ""}</span>
-        ${priceTag(t.spent, "tp-sm")}
+        <span class="muted">${t.bought}/${t.count} itens${t.remaining > 0 ? ` · faltam ${formatBRL(t.remaining)}` : ""}${paidOf(list) !== null ? " · pago no caixa" : ""}</span>
+        ${priceTag(listSpent(list, t), "tp-sm")}
       </div>
       ${meter(t.progress, `Progresso de ${list.name}`)}
     </a>`;

@@ -23,12 +23,15 @@ service cloud.firestore {
     }
 
     function validList(d) {
-      return d.keys().hasOnly(['name', 'month', 'store', 'created_at'])
+      return d.keys().hasOnly(['name', 'month', 'store', 'created_at', 'paid', 'note'])
         && d.keys().hasAll(['name', 'month', 'store', 'created_at'])
         && textUpTo(d.name, 60) && d.name.matches('.*[^ ].*')
         && validMonth(d.month)
         && textUpTo(d.store, 40)
-        && d.created_at is number;
+        && d.created_at is number
+        // Fechamento da compra (opcional): valor pago no caixa e observação.
+        && (!('paid' in d) || d.paid == null || (d.paid is number && d.paid >= 0 && d.paid <= 99999.99))
+        && (!('note' in d) || textUpTo(d.note, 200));
     }
 
     function validItem(d) {

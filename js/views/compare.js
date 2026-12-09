@@ -6,8 +6,8 @@ import { categoryTotals, monthlyTotals } from "../stats.js";
 import { esc } from "../ui.js";
 import { priceTag } from "./parts.js";
 
-export function renderCompare({ items }, { selectedMonth }) {
-  const months = monthlyTotals(items);
+export function renderCompare({ items, lists }, { selectedMonth }) {
+  const months = monthlyTotals(items, lists); // listas fechadas contam o valor pago no caixa
   if (!months.length) {
     return `
       <section class="band hero hero-slim"><p class="brand">Comparar</p><h1 class="h1">Mês a mês</h1></section>

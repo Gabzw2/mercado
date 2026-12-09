@@ -7,7 +7,7 @@ export const SEARCH_MAX = 80;
 import { icons } from "../icons.js";
 import { formatBRL, MAX_QTY, monthLabel, nameKey, priceToInput, splitQuantity, toQty } from "../format.js";
 import { LIMITS } from "../records.js";
-import { filterItems, hasItemNamed, itemsOfList, summarize } from "../stats.js";
+import { filterItems, hasItemNamed, itemsOfList, paidOf, summarize } from "../stats.js";
 import { esc } from "../ui.js";
 import { meter, priceTag } from "./parts.js";
 
@@ -81,6 +81,7 @@ export function renderList(list, allItems, { filter, searchText = "", draftCateg
         <div class="receipt-sub muted small">
           <span>Falta comprar</span><span class="num">${formatBRL(t.remaining)}</span>
         </div>
+        ${closing(list, t)}
       </div>
     </section>
 
@@ -99,6 +100,30 @@ export function renderList(list, allItems, { filter, searchText = "", draftCateg
       ${suggestedPrice ? `<p class="hint">${esc(suggestionText(suggestedPrice))}</p>` : ""}
       <datalist id="item-suggestions">${suggestions.map((s) => `<option value="${esc(s.name)}"></option>`).join("")}</datalist>
     </form>`;
+}
+
+/** Fim do cupom: valor pago no caixa (com descontos) e a observação da compra. */
+function closing(list, t) {
+  const paid = paidOf(list);
+  const note = list.note || "";
+  if (paid === null && !note) {
+    return `
+        <button type="button" class="closing-add" data-action="open-closing">${icons.pencil(14)} Fechar a compra: valor pago e observação</button>`;
+  }
+  const diff = paid === null ? 0 : Math.round((t.spent - paid) * 100) / 100;
+  return `
+        <div class="closing">
+          <div class="closing-head">
+            <p class="r-title">Fechamento da compra</p>
+            <button type="button" class="chip-btn" data-action="open-closing" aria-label="Editar fechamento da compra">${icons.pencil(12)} Editar</button>
+          </div>
+          ${paid === null ? "" : `
+          <div class="receipt-total closing-paid"><span>Pago no caixa</span><strong class="num">${formatBRL(paid)}</strong></div>
+          ${diff > 0 ? `<div class="receipt-sub small closing-diff"><span>Economia nos descontos</span><span class="num">− ${formatBRL(diff)}</span></div>` : ""}
+          ${diff < 0 ? `<div class="receipt-sub muted small"><span>Acima da soma dos itens</span><span class="num">+ ${formatBRL(-diff)}</span></div>` : ""}`}
+          ${paid === null ? "" : `<p class="muted small closing-hint">Este valor vale no gasto do mês no lugar da soma dos itens.</p>`}
+          ${note ? `<p class="closing-note">${esc(note)}</p>` : ""}
+        </div>`;
 }
 
 function searchBar(searchText, count) {

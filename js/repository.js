@@ -12,7 +12,7 @@
 //   ops = [{ type: "set" | "update" | "delete", collection, id, data? }]
 
 import { LISTS, ITEMS } from "./collections.js";
-import { buildItem, buildList, LIMITS, ValidationError } from "./records.js";
+import { buildClosing, buildItem, buildList, LIMITS, ValidationError } from "./records.js";
 import { cleanText, isValidMonth, MAX_PRICE, nameKey, readPrice, splitQuantity, toQty } from "./format.js";
 import { itemsOfList } from "./stats.js";
 
@@ -113,6 +113,12 @@ export function createRepository(backend) {
         if (item.store !== value) ops.push({ type: "update", collection: ITEMS, id: item.id, data: { store: value } });
       }
       await backend.write(ops);
+    },
+
+    /** Guarda o valor pago no caixa e a observação do fim da compra. */
+    async updateListClosing(listId, input) {
+      requireList(listId);
+      await backend.write([{ type: "update", collection: LISTS, id: listId, data: buildClosing(input) }]);
     },
 
     async deleteList(listId) {

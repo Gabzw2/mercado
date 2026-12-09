@@ -2,7 +2,7 @@
 // (os dados ficam no cache do Firestore). Dentro do Claude ele não é usado.
 // Ao mudar qualquer arquivo do app, aumente a versão para os celulares baixarem a nova.
 
-const VERSION = "v5";
+const VERSION = "v6";
 const CACHE = `mercado-${VERSION}`;
 const APP_FILES = [
   "./",

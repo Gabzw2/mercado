@@ -3,10 +3,11 @@
 import { CONFIG, isFirebaseConfigured, isInsideClaude, isLocalhost } from "./config.js";
 import { DEFAULT_CATEGORY, isValidCategory } from "./categories.js";
 import { createRepository } from "./repository.js";
+import { buildClosing } from "./records.js";
 import { createPriceSaver } from "./price-saver.js";
 import { currentRoute, go, listHash } from "./router.js";
 import { currentMonth, monthLabel, nameKey, priceToInput, splitQuantity, toQty } from "./format.js";
-import { distinctStores, itemHistory, itemsOfList } from "./stats.js";
+import { distinctStores, itemHistory, itemsOfList, paidOf } from "./stats.js";
 import { confirmAction, esc, friendlyError, hideActionToast, toast } from "./ui.js";
 import { renderHome } from "./views/home.js";
 import { renderList, SEARCH_MAX, suggestionText } from "./views/list.js";
@@ -275,6 +276,7 @@ const actions = {
   },
   "open-new-list": () => openNewListDialog(),
   "open-store": () => openStoreDialog(),
+  "open-closing": () => openClosingDialog(),
 };
 
 /** − e +: a tela muda na hora; grava uma vez quando a pessoa para de tocar (toques rápidos somam). */
@@ -512,6 +514,20 @@ function openStoreDialog() {
   dialog.showModal();
 }
 
+function openClosingDialog() {
+  const list = repo.getList(currentRoute().id);
+  if (!list) return;
+  const dialog = document.getElementById("closing-dialog");
+  dialog.dataset.listId = list.id; // guarda a lista: o "voltar" do navegador não troca o alvo
+  const form = dialog.querySelector("form");
+  const paid = paidOf(list);
+  form.elements.paid.value = paid === null ? "" : priceToInput(paid) || "0,00";
+  form.elements.note.value = list.note || "";
+  form.elements.paid.removeAttribute("aria-invalid");
+  dialog.querySelector("#cl-error").hidden = true;
+  dialog.showModal();
+}
+
 function bindDialogs() {
   for (const dialog of document.querySelectorAll("dialog")) {
     dialog.addEventListener("click", (event) => {
@@ -531,6 +547,28 @@ function bindDialogs() {
       await repo.waitForList(id);
       form.closest("dialog").close();
       go(listHash(id), render);
+    });
+  });
+
+  document.querySelector("#closing-dialog form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const dialog = form.closest("dialog");
+    const error = dialog.querySelector("#cl-error");
+    const input = { paid: form.elements.paid.value, note: form.elements.note.value };
+    try {
+      buildClosing(input); // confere antes: o aviso fica dentro da janela (o toast ficaria atrás dela)
+    } catch (problem) {
+      error.textContent = problem.message;
+      error.hidden = false;
+      form.elements.paid.setAttribute("aria-invalid", "true");
+      form.elements.paid.focus();
+      return;
+    }
+    run("closing", async () => {
+      await repo.updateListClosing(dialog.dataset.listId, input);
+      dialog.close();
+      toast("Fechamento salvo");
     });
   });
 

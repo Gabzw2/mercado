@@ -61,6 +61,20 @@
     </form>
   </dialog>
 
+  <dialog id="closing-dialog" class="sheet" aria-labelledby="closing-title">
+    <form method="dialog" autocomplete="off" novalidate>
+      <h2 id="closing-title" class="h2">Fechamento da compra</h2>
+      <p class="muted">Se o caixa cobrou outro valor (descontos, promoções), anote aqui. Ele passa a valer no gasto do mês.</p>
+      <label class="field" for="cl-paid"><span>Valor pago no caixa (R$)</span><input id="cl-paid" name="paid" inputmode="decimal" maxlength="12" placeholder="Ex.: 598,40"><small>Deixe vazio para usar a soma dos itens.</small></label>
+      <p class="field-error" id="cl-error" role="alert" hidden></p>
+      <label class="field" for="cl-note"><span>Observação</span><textarea id="cl-note" name="note" maxlength="200" rows="3" placeholder="Ex.: desconto do cartão do mercado no leite e no arroz"></textarea></label>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-soft" data-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="confirm-dialog" class="sheet" aria-labelledby="confirm-title">
     <form method="dialog">
       <h2 id="confirm-title" class="h2" data-title></h2>
