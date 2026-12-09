@@ -51,14 +51,16 @@ function ticket(list) {
         <span>${esc(monthLabel(list.month))}</span>
         <span class="ticket-store">${icons.store(13)} ${esc(list.store || "Sem mercado")}</span>
       </div>
-      <h2 class="ticket-title">${esc(list.name)}</h2>
+      <div class="ticket-titlerow">
+        <h2 class="ticket-title">${esc(list.name)}</h2>
+        ${done ? `<span class="stamp" aria-label="Lista completa">Completa</span>` : ""}
+      </div>
       <div class="ticket-rule" aria-hidden="true"></div>
       <div class="ticket-foot">
         <span class="muted">${t.bought}/${t.count} itens${t.remaining > 0 ? ` · faltam ${formatBRL(t.remaining)}` : ""}</span>
         ${priceTag(t.spent, "tp-sm")}
       </div>
       ${meter(t.progress, `Progresso de ${list.name}`)}
-      ${done ? `<span class="stamp" aria-label="Lista completa">Completa</span>` : ""}
     </a>`;
 }
 
