@@ -1,5 +1,7 @@
 // Ajudantes de interface: escapar texto, avisos (toast), confirmação e mensagens de erro.
 
+import { isInsideClaude } from "./config.js";
+
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 /** Sempre use esc() ao colocar texto vindo do banco ou digitado dentro do HTML. */
@@ -59,12 +61,15 @@ export function confirmAction({ title, message, confirmLabel = "Confirmar", dang
 export function friendlyError(error) {
   const code = String(error?.code ?? "");
   if (error?.name === "ValidationError") return error.message;
-  if (code.includes("too-many-requests")) return "Muitas tentativas. Espere um pouco e tente de novo.";
+  if (code.includes("too-many-requests")) {
+    return "O PIN foi errado muitas vezes, neste ou em outro celular. Espere alguns minutos e tente de novo.";
+  }
   if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("invalid-login") || code.includes("user-not-found")) {
     return "PIN incorreto. Tente de novo.";
   }
   if (code.includes("network-request-failed") || code === "unavailable") return "Sem conexão. Tente de novo.";
   if (code.includes("permission-denied") || code === "invalid_argument" || code === "not_granted") {
+    if (!isInsideClaude()) return "O banco recusou essa mudança. Confira o que digitou e tente de novo. Se continuar, feche e abra o app.";
     return "Sem permissão para mudar a lista. Peça para o dono da página te convidar como Colaborador.";
   }
   if (code === "quota_exceeded" || code.includes("resource-exhausted")) return "O banco de dados está cheio. Apague listas antigas.";

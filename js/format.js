@@ -40,6 +40,8 @@ export function readPrice(text) {
   if (!raw) return { ok: true, value: 0 };
   if (!PRICE_PATTERN.test(raw)) return { ok: false, message: "Valor inválido. Use só números, ex.: 12,50" };
   let digits = raw.replace(/^R\$\s*/, "");
+  // "0.500" não é quinhentos reais: milhar nunca começa com zero.
+  if (/^0\.\d{3}/.test(digits)) return { ok: false, message: "Valor inválido. Use vírgula para os centavos, ex.: 0,50" };
   if (/\.\d{3}(\.|,|$)/.test(digits) && !/\.\d{1,2}$/.test(digits)) digits = digits.replace(/\./g, ""); // ponto de milhar
   const value = Number(digits.replace(",", "."));
   if (!Number.isFinite(value)) return { ok: false, message: "Valor inválido. Use só números, ex.: 12,50" };

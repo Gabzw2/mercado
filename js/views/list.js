@@ -68,7 +68,7 @@ export function renderList(list, allItems, { filter, searchText = "", draftCateg
           ${FILTERS.map((f) => `<button type="button" role="tab" aria-selected="${f.value === filter}" data-action="filter" data-value="${f.value}">${f.label}</button>`).join("")}
         </div>
 
-        ${searchBar(searchText, searchKey ? `${visible.length}/${byFilter.length}` : "")}
+        ${searchBar(searchText, searchKey ? `${visible.length} de ${byFilter.length}` : "")}
 
         <ul class="lines" aria-label="Itens da lista">
           ${visible.length ? visible.map((item) => line(item, toQty(item.qty))).join("") : emptyLines({ searchText, searchKey, filter, items })}

@@ -400,3 +400,63 @@ test("gasto do mês usa o valor pago no caixa das listas fechadas", () => {
   assert.equal(paidOf({ paid: "90" }), null);
   assert.equal(paidOf({ paid: Number.NaN }), null);
 });
+
+test("correções da bancada: preço com zero, comprado em texto, busca por categoria e quantidade do backup", async () => {
+  // "0.500" não vira R$ 500,00
+  assert.equal(readPrice("0.500").ok, false);
+  assert.deepEqual(readPrice("0,50"), { ok: true, value: 0.5 });
+  assert.deepEqual(readPrice("1.500"), { ok: true, value: 1500 });
+  // "false" em texto não marca como comprado
+  const list = { id: "L", month: "2026-12", store: "" };
+  assert.equal(buildItem({ name: "X", list, is_bought: "false" }).is_bought, false);
+  assert.equal(buildItem({ name: "X", list, is_bought: true }).is_bought, true);
+  // busca: "ar" não acha pela categoria; "pad" acha Padaria pelo começo do nome
+  const rows = [
+    { id: "a", name: "Arroz", category: "mercearia", is_bought: false, created_at: 1 },
+    { id: "b", name: "Pão francês", category: "padaria", is_bought: false, created_at: 2 },
+    { id: "c", name: "Frango", category: "carnes", is_bought: false, created_at: 3 },
+  ];
+  const label = (i) => ({ padaria: "Padaria", mercearia: "Mercearia", carnes: "Carnes" })[i.category];
+  const ids = (text) => filterItems(rows, { categoryLabel: label, searchKey: nameKey(text) }).map((i) => i.id);
+  assert.deepEqual(ids("ar"), ["a"]);
+  assert.deepEqual(ids("pad"), ["b"]);
+  // backup: quantidade inválida usa a do nome; válida é mantida
+  const repo = createRepository(fakeBackend());
+  repo.start();
+  await repo.importBackup({
+    listas: [{ old_id: "L", name: "Velha", month: "2026-11" }],
+    itens: [
+      { list_old_id: "L", name: "Sabonete — 6 unidades", qty: "abc" },
+      { list_old_id: "L", name: "Arroz", qty: 3 },
+      { list_old_id: "L", name: "Feijão", qty: 0 },
+    ],
+  });
+  const qty = (name) => repo.state.items.find((i) => i.name === name).qty;
+  assert.equal(qty("Sabonete"), 6);
+  assert.equal(qty("Arroz"), 3);
+  assert.equal(qty("Feijão"), 1);
+});
+
+test("itens de lista apagada em outro celular não entram nas contas; import só depois do servidor", () => {
+  let send;
+  const repo = createRepository({ ...fakeBackend(), listen: (onData) => ((send = onData), () => {}) });
+  repo.start();
+  send({ lists: [{ id: "L", name: "A", month: "2026-12", store: "", created_at: 1 }], items: [
+    { id: "i1", list_id: "L", name: "Ok", month: "2026-12", store: "", category: "outros", price: 1, is_bought: true, created_at: 1 },
+    { id: "i2", list_id: "SUMIU", name: "Órfão", month: "2026-12", store: "", category: "outros", price: 9, is_bought: true, created_at: 2 },
+  ], synced: false });
+  assert.deepEqual(repo.state.items.map((i) => i.id), ["i1"]);
+  assert.equal(repo.state.synced, false);
+  send({ lists: [], items: [], synced: true });
+  assert.equal(repo.state.synced, true);
+});
+
+test("service worker lista só arquivos que existem e todos os módulos do app", () => {
+  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  const listed = [...sw.matchAll(/^\s+"((?:js|css|icons)\/[^"]+|index\.html|manifest\.webmanifest)",$/gm)].map((m) => m[1]);
+  for (const file of listed) assert.doesNotThrow(() => readFileSync(new URL(`../${file}`, import.meta.url)), file);
+  const mods = ["app", "backend-claude", "backend-firebase", "backend-local", "categories", "collections", "config", "format", "icons", "pin-lock", "price-saver", "records", "repository", "router", "stats", "ui"];
+  for (const m of mods) assert.ok(listed.includes(`js/${m}.js`), m);
+  assert.match(sw, /firebasejs\/13\.4\.0\//);
+  assert.match(readFileSync(new URL("../js/backend-firebase.js", import.meta.url), "utf8"), /firebasejs\/13\.4\.0\/firebase-firestore\.js/);
+});

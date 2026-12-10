@@ -52,7 +52,10 @@ export function filterItems(items, { filter = "all", searchKey = "", categoryLab
   return orderForShopping(items).filter((item) => {
     if (filter === "pending" && item.is_bought) return false;
     if (filter === "bought" && !item.is_bought) return false;
-    return !searchKey || nameKey(item.name).includes(searchKey) || nameKey(categoryLabel(item)).includes(searchKey);
+    if (!searchKey) return true;
+    if (nameKey(item.name).includes(searchKey)) return true;
+    // Categoria só conta pelo começo do nome e com 3 letras ou mais ("pad" acha Padaria; "ar" não).
+    return searchKey.length >= 3 && nameKey(categoryLabel(item)).startsWith(searchKey);
   });
 }
 

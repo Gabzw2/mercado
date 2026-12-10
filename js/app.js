@@ -103,7 +103,7 @@ function refreshSearchResults() {
 function announceSearch() {
   const status = document.getElementById("sr-status");
   const count = view.querySelector(".search-count")?.textContent;
-  const found = Number(count?.split("/")[0]);
+  const found = Number(count?.split(" ")[0]);
   const text = ui.searchText.trim() && count ? (found === 1 ? "1 item encontrado" : `${found} itens encontrados`) : "";
   if (status && status.textContent !== text) status.textContent = text;
 }
@@ -130,7 +130,8 @@ function screenHtml(route, state) {
   }
   if (route.name === "compare") return renderCompare(state, { selectedMonth: ui.selectedMonth });
   if (route.name === "stores") return renderStores(state);
-  return renderHome(state, { canImport: state.lists.length === 0 });
+  // Só oferece importar depois de ver o servidor: o cache vazio de um celular novo não é "sem listas".
+  return renderHome(state, { canImport: state.lists.length === 0 && state.synced !== false });
 }
 
 /** Mostra na hora os toques ainda não confirmados pelo banco (check e quantidade). */
@@ -206,7 +207,12 @@ const actions = {
   reload: () => location.reload(),
   "sign-out": () =>
     run("sign-out", async () => {
-      const ok = await confirmAction({ title: "Sair neste celular?", message: "Para entrar de novo vai precisar do PIN da família.", confirmLabel: "Sair" });
+      flushPending();
+      const unsent = await repo.auth.hasUnsentChanges?.().catch(() => true);
+      const message = unsent
+        ? "Este celular está sem internet ou ainda não enviou tudo. Se sair agora, o que você marcou e anotou desde a última conexão será perdido. Para entrar de novo vai precisar do PIN e de internet."
+        : "Para entrar de novo vai precisar do PIN da família.";
+      const ok = await confirmAction({ title: "Sair neste celular?", message, confirmLabel: unsent ? "Sair e perder" : "Sair" });
       if (ok) await repo.auth.signOut();
     }),
   "clear-search": () => {
@@ -419,7 +425,13 @@ async function addNamed(listId, rawText, typedPrice, category) {
         label: `Somar +${qty}`,
         run: () => {
           const now = repo.state.items.find((i) => i.id === existing.id);
-          if (now) run(`qty:${now.id}`, () => repo.setQty(now.id, toQty(pendingQty.get(now.id) ?? now.qty) + qty));
+          if (!now) return;
+          // Soma junto com os toques de − e + ainda não gravados, e grava uma vez só.
+          const current = toQty(pendingQty.get(now.id) ?? now.qty);
+          const next = toQty(current + qty);
+          if (current + qty > next) toast("O máximo por item é 99.", { error: true });
+          pendingQty.set(now.id, next);
+          saveQty(now.id);
         },
       },
     });
@@ -718,7 +730,8 @@ async function boot() {
   repo.onWriteError((error) => {
     // O banco recusou: a tela volta a mostrar o que está realmente salvo.
     pendingBought.clear();
-    pendingQty.clear();
+    // Quantidades que ainda vão ser gravadas (timer contando) continuam: só sai o que já foi enviado.
+    for (const id of pendingQty.keys()) if (!qtyTimers.has(id)) pendingQty.delete(id);
     const route = currentRoute();
     const addedIsMissing =
       lastAdd && !itemsOfList(repo.state.items, lastAdd.listId).some((i) => nameKey(i.name) === nameKey(lastAdd.name));

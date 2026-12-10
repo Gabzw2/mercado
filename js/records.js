@@ -72,7 +72,7 @@ export function buildItem({ list, name, category, price, qty = 1, is_bought = fa
     category: isValidCategory(category) ? category : DEFAULT_CATEGORY,
     price: value,
     qty: toQty(qty),
-    is_bought: Boolean(is_bought),
+    is_bought: is_bought === true || is_bought === "true",
     created_at: Number.isFinite(created_at) ? created_at : Date.now(),
   };
   if (!clean.name) throw new ValidationError("Escreva o nome do item.");

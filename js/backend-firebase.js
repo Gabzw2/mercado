@@ -18,6 +18,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   terminate,
+  waitForPendingWrites,
   writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { CONFIG } from "./config.js";
@@ -56,10 +57,14 @@ export function createFirebaseBackend() {
     listen(onData, onError) {
       let lists = null;
       let items = null;
-      const push = () => lists && items && onData({ lists, items });
+      let listsSynced = false;
+      let itemsSynced = false;
+      // synced: os dados já vieram do servidor ao menos uma vez (e não só do cache do aparelho).
+      const push = () => lists && items && onData({ lists, items, synced: listsSynced && itemsSynced });
       const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      const stopLists = onSnapshot(collection(db, LISTS), (s) => ((lists = rows(s)), push()), onError);
-      const stopItems = onSnapshot(collection(db, ITEMS), (s) => ((items = rows(s)), push()), onError);
+      const opts = { includeMetadataChanges: true };
+      const stopLists = onSnapshot(collection(db, LISTS), opts, (s) => ((lists = rows(s)), (listsSynced ||= !s.metadata.fromCache), push()), onError);
+      const stopItems = onSnapshot(collection(db, ITEMS), opts, (s) => ((items = rows(s)), (itemsSynced ||= !s.metadata.fromCache), push()), onError);
       return () => {
         stopLists();
         stopItems();
@@ -73,6 +78,13 @@ export function createFirebaseBackend() {
         throw new Error("Crie a conta da família no console do Firebase (README).");
       },
       signIn: (pin) => signInWithEmailAndPassword(firebaseAuth, CONFIG.familyEmail, `${CONFIG.pinPrefix}${pin}`),
+      /** true se ainda há mudanças deste celular que não chegaram ao servidor (espera até 4 s). */
+      async hasUnsentChanges() {
+        if (navigator.onLine === false) return true;
+        const timeout = new Promise((resolve) => setTimeout(() => resolve("tempo"), 4000));
+        const result = await Promise.race([waitForPendingWrites(db).then(() => "ok"), timeout]).catch(() => "erro");
+        return result !== "ok";
+      },
       // Ao sair, apaga também a cópia dos dados guardada neste aparelho.
       async signOut() {
         await signOut(firebaseAuth);

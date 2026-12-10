@@ -64,11 +64,16 @@ export function createRepository(backend) {
       if (stopListening) return;
       state = { ...state, error: null };
       stopListening = backend.listen(
-        ({ lists, items }) => {
-          state = { lists, items, ready: true, error: null };
+        ({ lists, items, synced = true }) => {
+          // Item cuja lista não existe mais (apagada em outro celular) não entra em telas nem somas.
+          const listIds = new Set(lists.map((l) => l.id));
+          state = { lists, items: items.filter((i) => listIds.has(i.list_id)), synced, ready: true, error: null };
           emit();
         },
         (error) => {
+          // O banco encerra a escuta quando dá erro: solta a escuta velha para start() poder ligar de novo.
+          stopListening?.();
+          stopListening = null;
           state = { ...state, error };
           emit();
         },
@@ -224,7 +229,7 @@ export function createRepository(backend) {
             type: "set",
             collection: ITEMS,
             id: backend.newId(ITEMS),
-            data: buildItem({ ...old, ...parsed, qty: old.qty ?? parsed.qty, price: backupPrice(old.price), list, created_at: (Number.isFinite(created) ? created : Date.now()) + imported }),
+            data: buildItem({ ...old, ...parsed, qty: Number.isInteger(old.qty) && old.qty >= 1 && old.qty <= 99 ? old.qty : parsed.qty, price: backupPrice(old.price), list, created_at: (Number.isFinite(created) ? created : Date.now()) + imported }),
           });
           imported += 1;
         } catch {
